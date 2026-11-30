@@ -277,7 +277,7 @@ char aMinuscula(char c) {
 
 
 // Suma una palabra al diccionario, pero solo si tiene 2 o mas caracteres,
-// igual que CountVectorizer en la libreta de la clase
+// como hace CountVectorizer por omision con la longitud de las palabras
 void agregarPalabra(string palabra, map<string, int>& conteo) {
     if (palabra.size() >= 2) {
         conteo[palabra]++;

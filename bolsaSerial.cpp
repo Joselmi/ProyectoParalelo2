@@ -82,7 +82,7 @@ int main(int argc, char* argv[]) {
     juntarVocabulario(conteos, k, vocabulario);
 
     // Se mide solo contar las palabras y juntar el vocabulario, varias veces, y se promedia.
-    // Como el serial corre en un solo hilo, clock() equivale al tiempo real.
+    // clock() mide el tiempo de CPU del proceso, no el tiempo transcurrido.
     double suma = 0;
     for (int r = 0; r < repeticiones; r++) {
         clock_t inicio = clock();

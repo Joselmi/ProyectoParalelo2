@@ -4,7 +4,7 @@
 * Miguel Ángel Herrera, 206111
 
 ## Objetivo
-Tenemos k libros de Project Gutenberg y queremos saber cuántas veces aparece cada palabra en cada libro. El resultado es la matriz de Bolsa de Palabras: un renglón por libro y una columna por cada palabra que aparece en alguno de los libros, con 0 cuando la palabra no está en ese libro. Es la misma matriz que arma `CountVectorizer` en la libreta de la clase.
+Tenemos k libros de Project Gutenberg y queremos saber cuántas veces aparece cada palabra en cada libro. El resultado es una matriz de Bolsa de Palabras, como la que arma `CountVectorizer` en la libreta de la clase: un renglón por libro y una columna por cada palabra que aparece en alguno de los libros, con 0 cuando la palabra no está en ese libro. Los conteos pueden ser diferentes porque usamos otra regla para separar palabras y los archivos de la libreta ya venían procesados.
 
 Contar palabras de libros grandes toma tiempo, así que hicimos una versión serial y una versión paralela con MPI, y comparamos sus tiempos con el speedup.
 
@@ -26,7 +26,7 @@ La carpeta `textos` tiene nueve libros de Project Gutenberg en texto plano, guar
 ### Regla para separar palabras
 El texto se pasa a minúsculas y una palabra es una secuencia de letras (de la a a la z) y dígitos que tenga 2 o más caracteres. Cualquier otro carácter separa palabras: espacios, puntuación, apóstrofos, guion bajo y caracteres que no son ASCII, como las letras con acento o las comillas curvas. Por ejemplo, en `Hamlet, HAMLET! hamlet.` la palabra `hamlet` aparece 3 veces, en `I am a man` solo cuentan `am` y `man`, y `don't` cuenta como `don`.
 
-Es la misma regla que `CountVectorizer` usa por omisión, con una diferencia: el patrón por omisión de sklearn también acepta guion bajo y letras con acento. Como los libros están en inglés casi no hay acentos, pero Project Gutenberg marca las cursivas con guiones bajos (`_Hamlet_`), y sklearn las contaría como otra palabra. Por eso la verificación usa `CountVectorizer(lowercase=True, token_pattern=r"[a-z0-9]{2,}")`, que es exactamente nuestra regla. Se cuenta el texto completo tal como viene de Project Gutenberg, incluyendo el encabezado y la licencia cuando el archivo los trae (los archivos del espejo empiezan directo en el libro).
+Nuestra regla se parece a la que `CountVectorizer` usa por omisión, pero ese patrón también acepta guion bajo y letras con acento. Por ejemplo, en `_Hamlet_` nuestro programa cuenta `hamlet`, mientras que `CountVectorizer` por omisión cuenta `_hamlet_`. El ejemplo de `serial.cpp` en la carpeta `clases` también acepta guion bajo y cuenta palabras de un solo carácter. Por eso, aunque las matrices tienen la misma estructura, sus palabras y conteos pueden ser distintos. Para verificar nuestro programa usamos `CountVectorizer(lowercase=True, token_pattern=r"[a-z0-9]{2,}")`, que sigue nuestra regla. Se cuenta el texto completo tal como viene de Project Gutenberg, incluyendo el encabezado y la licencia cuando el archivo los trae (los archivos del espejo empiezan directo en el libro).
 
 ## Códigos
 ### Funciones comunes
@@ -45,7 +45,7 @@ Las funciones que usan los dos programas están en `bolsaComun.h`, para que el s
 Las pruebas de estas funciones están en `pruebas/pruebaComun.cpp`. Revisan las urls, que `esUrl` distinga urls de rutas, la copia de archivos locales, los ejemplos de la regla de palabras, el csv y que repartir un texto en rebanadas con 1 a 16 procesos dé el mismo conteo que el texto completo.
 
 ### Serial
-`bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto; como el serial corre en un solo hilo, equivale al tiempo real.
+`bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto. Este reloj mide el tiempo de CPU del proceso, que puede ser distinto del tiempo transcurrido. Para calcular el speedup, la versión MPI mide tanto el serial como el paralelo con `MPI_Wtime()`.
 
 Para comprobar que el serial es correcto se comparó contra `CountVectorizer` con la regla de arriba en `analisis.ipynb`, que lee los mismos archivos de `libros`. El vocabulario, el orden de las columnas y todos los conteos coinciden.
 
