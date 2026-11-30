@@ -15,7 +15,7 @@
 #include <mpi.h>
 #include "bolsaComun.h"
 
-// El proceso 0 es el maestro, igual que en mpi_hello_world.cpp de la clase
+// El proceso 0 es el maestro: trae los libros, junta los conteos y escribe el csv
 const int MASTER = 0;
 
 // Etiquetas para distinguir los dos mensajes que manda cada proceso al maestro
