@@ -85,7 +85,8 @@ string limpiarRenglon(string renglon) {
 }
 
 
-// Cuenta cuantas urls tiene el archivo, una por renglon, sin contar renglones vacios.
+// Cuenta cuantos libros tiene la lista, uno por renglon, sin contar renglones vacios.
+// Cada renglon puede ser una url o la ruta de un archivo local.
 // Sirve para saber de que tamano pedir los arreglos de libros.
 int contarUrls(string ruta) {
     ifstream archivo(ruta);
@@ -105,7 +106,8 @@ int contarUrls(string ruta) {
 }
 
 
-// Guarda en el arreglo urls cada url del archivo, en el mismo orden
+// Guarda en el arreglo urls cada renglon de la lista, en el mismo orden.
+// Un renglon puede ser una url o la ruta de un archivo, se distinguen despues con esUrl.
 void leerUrls(string ruta, string* urls) {
     ifstream archivo(ruta);
     int i = 0;
@@ -134,20 +136,9 @@ string rutaDelLibro(int i) {
 }
 
 
-// Descarga un libro con curl y lo guarda en la ruta dada.
-// -f hace que curl falle si el servidor responde con error (por ejemplo 404 o 503),
-// -L sigue las redirecciones y -s no imprime la barra de progreso.
-// Regresa falso si la descarga fallo o si el archivo quedo vacio.
-bool descargarLibro(string url, string ruta) {
-    // Se borra la copia anterior para no contar un libro viejo si la descarga falla
-    remove(ruta.c_str());
-
-    string comando = "curl -f -s -L -o \"" + ruta + "\" \"" + urlDelTexto(url) + "\"";
-    int resultado = system(comando.c_str());
-    if (resultado != 0) {
-        return false;
-    }
-
+// Regresa verdadero si el archivo existe y tiene al menos un byte.
+// Sirve para revisar que una descarga o una copia si dejo el libro completo.
+bool archivoConContenido(string ruta) {
     ifstream archivo(ruta, ios::binary);
     if (!archivo.is_open()) {
         return false;
@@ -162,12 +153,86 @@ bool descargarLibro(string url, string ruta) {
 }
 
 
-// Descarga todos los libros de la lista. Si alguno falla avisa cual fue y regresa falso.
-bool descargarLibros(string* urls, int k) {
+// Regresa verdadero si el renglon de la lista es una url, es decir, si empieza
+// con http:// o https://. Cualquier otro renglon se toma como la ruta de un
+// archivo que ya esta en la computadora, por ejemplo textos/pg1513.txt.
+bool esUrl(string renglon) {
+    if (renglon.substr(0, 7) == "http://") {
+        return true;
+    }
+    if (renglon.substr(0, 8) == "https://") {
+        return true;
+    }
+    return false;
+}
+
+
+// Descarga un libro con curl y lo guarda en la ruta dada.
+// -f hace que curl falle si el servidor responde con error (por ejemplo 404 o 503),
+// -L sigue las redirecciones y -s no imprime la barra de progreso.
+// Regresa falso si la descarga fallo o si el archivo quedo vacio.
+bool descargarLibro(string url, string ruta) {
+    // Se borra la copia anterior para no contar un libro viejo si la descarga falla
+    remove(ruta.c_str());
+
+    string comando = "curl -f -s -L -o \"" + ruta + "\" \"" + urlDelTexto(url) + "\"";
+    int resultado = system(comando.c_str());
+    if (resultado != 0) {
+        return false;
+    }
+    return archivoConContenido(ruta);
+}
+
+
+// Copia un libro que ya esta guardado en la computadora a la ruta dada.
+// Se copia a la misma carpeta libros/ donde quedan los libros descargados, asi
+// el resto del programa (y la libreta de analisis) lee siempre del mismo lugar
+// sin importar de donde vino el libro.
+// Se usa la version de copy_file que guarda el error en una variable en lugar
+// de lanzar una excepcion, para avisar con un mensaje normal si el archivo no existe.
+// Regresa falso si el archivo no existe, no se pudo copiar o quedo vacio.
+bool copiarLibro(string origen, string ruta) {
+    // Se borra la copia anterior para no contar un libro viejo si la copia falla
+    remove(ruta.c_str());
+
+    if (!archivoConContenido(origen)) {
+        return false;
+    }
+    error_code error;
+    filesystem::copy_file(origen, ruta, filesystem::copy_options::overwrite_existing, error);
+    if (error) {
+        return false;
+    }
+    return archivoConContenido(ruta);
+}
+
+
+// Deja el libro de un renglon de la lista en la ruta dada: si el renglon es una
+// url lo descarga, y si es la ruta de un archivo lo copia.
+bool obtenerLibro(string renglon, string ruta) {
+    if (esUrl(renglon)) {
+        return descargarLibro(renglon, ruta);
+    }
+    return copiarLibro(renglon, ruta);
+}
+
+
+// Trae todos los libros de la lista a la carpeta libros/, descargando las urls
+// y copiando los archivos locales. Si alguno falla avisa cual fue y regresa falso.
+bool obtenerLibros(string* urls, int k) {
     for (int i = 0; i < k; i++) {
-        cout << "Descargando " << urlDelTexto(urls[i]) << "\n";
-        if (!descargarLibro(urls[i], rutaDelLibro(i))) {
-            cout << "No se pudo descargar " << urlDelTexto(urls[i]) << "\n";
+        if (esUrl(urls[i])) {
+            cout << "Descargando " << urlDelTexto(urls[i]) << "\n";
+        } else {
+            cout << "Copiando " << urls[i] << "\n";
+        }
+
+        if (!obtenerLibro(urls[i], rutaDelLibro(i))) {
+            if (esUrl(urls[i])) {
+                cout << "No se pudo descargar " << urlDelTexto(urls[i]) << "\n";
+            } else {
+                cout << "No se pudo leer el archivo " << urls[i] << "\n";
+            }
             return false;
         }
     }
@@ -212,7 +277,7 @@ char aMinuscula(char c) {
 
 
 // Suma una palabra al diccionario, pero solo si tiene 2 o mas caracteres,
-// igual que CountVectorizer en la libreta de la clase
+// como hace CountVectorizer por omision con la longitud de las palabras
 void agregarPalabra(string palabra, map<string, int>& conteo) {
     if (palabra.size() >= 2) {
         conteo[palabra]++;

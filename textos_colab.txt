@@ -1,0 +1,6 @@
+textos/pg46.txt
+textos/pg98.txt
+textos/pg1524.txt
+textos/pg1513.txt
+textos/pg730.txt
+textos/pg1515.txt

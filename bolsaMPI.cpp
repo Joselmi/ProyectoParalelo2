@@ -9,6 +9,7 @@
 // Correr con q procesos:
 //   mpiexec -n 4 .\bolsaMPI.exe urls.txt J
 //   mpiexec -n 4 .\bolsaMPI.exe urls.txt J 10
+//   mpiexec -n 4 .\bolsaMPI.exe textos.txt J   (con los libros guardados en textos/)
 // El segundo argumento es la letra de la computadora y el tercero las repeticiones.
 
 #include <mpi.h>
@@ -26,7 +27,8 @@ const int ETIQUETA_TEXTO = 1;
 void mostrarUso() {
     cout << "Uso: mpiexec -n procesos bolsaMPI archivoDeUrls [letraDeLaComputadora] [repeticiones]\n";
     cout << "Ejemplo: mpiexec -n 4 bolsaMPI urls.txt J 10\n";
-    cout << "El archivo debe tener una url de Project Gutenberg por renglon.\n";
+    cout << "El archivo debe tener un libro por renglon: una url de Project Gutenberg\n";
+    cout << "o la ruta de un archivo de texto, por ejemplo textos/pg1513.txt.\n";
 }
 
 
@@ -211,13 +213,14 @@ int main(int argc, char* argv[]) {
         nombres[i] = nombreDelLibro(urls[i]);
     }
 
-    // Solo el maestro descarga los libros. Despues le avisa a todos con MPI_Bcast
-    // si la descarga salio bien; los demas procesos se quedan esperando ese aviso,
-    // asi nadie lee un libro antes de que termine de descargarse.
+    // Solo el maestro descarga o copia los libros a la carpeta libros/. Despues le
+    // avisa a todos con MPI_Bcast si salio bien; los demas procesos se quedan
+    // esperando ese aviso, asi nadie lee un libro antes de que este completo.
+    // Si fallo, todos reciben 0 y terminan juntos, sin que nadie se quede esperando.
     int descargaCorrecta = 0;
     if (idProceso == MASTER) {
         crearCarpetas();
-        if (descargarLibros(urls, k)) {
+        if (obtenerLibros(urls, k)) {
             descargaCorrecta = 1;
         }
     }

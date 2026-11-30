@@ -1,10 +1,12 @@
 // Version serial de la Bolsa de Palabras.
-// Descarga los libros de una lista de urls de Project Gutenberg, cuenta las
+// Descarga o copia los libros de una lista (urls de Project Gutenberg o rutas
+// de archivos locales como textos/pg1513.txt), cuenta las
 // palabras de cada libro y escribe la matriz en resultados/bolsa_serial.csv.
 //
 // Compilar:  g++ bolsaSerial.cpp -o bolsaSerial
 // Correr:    .\bolsaSerial.exe urls.txt J
 //            .\bolsaSerial.exe urls.txt J 10
+//            .\bolsaSerial.exe textos.txt J   (con los libros guardados en textos/)
 // El segundo argumento es la letra de la computadora y el tercero las repeticiones.
 
 #include "bolsaComun.h"
@@ -15,7 +17,8 @@
 void mostrarUso() {
     cout << "Uso: bolsaSerial archivoDeUrls [letraDeLaComputadora] [repeticiones]\n";
     cout << "Ejemplo: bolsaSerial urls.txt J 10\n";
-    cout << "El archivo debe tener una url de Project Gutenberg por renglon.\n";
+    cout << "El archivo debe tener un libro por renglon: una url de Project Gutenberg\n";
+    cout << "o la ruta de un archivo de texto, por ejemplo textos/pg1513.txt.\n";
 }
 
 
@@ -61,9 +64,9 @@ int main(int argc, char* argv[]) {
         nombres[i] = nombreDelLibro(urls[i]);
     }
 
-    // La descarga y la lectura de los libros no se miden
+    // Descargar o copiar los libros y leerlos no se mide
     crearCarpetas();
-    if (!descargarLibros(urls, k)) {
+    if (!obtenerLibros(urls, k)) {
         delete[] urls;
         delete[] nombres;
         delete[] libros;
@@ -79,7 +82,7 @@ int main(int argc, char* argv[]) {
     juntarVocabulario(conteos, k, vocabulario);
 
     // Se mide solo contar las palabras y juntar el vocabulario, varias veces, y se promedia.
-    // Como el serial corre en un solo hilo, clock() equivale al tiempo real.
+    // clock() mide el tiempo de CPU del proceso, no el tiempo transcurrido.
     double suma = 0;
     for (int r = 0; r < repeticiones; r++) {
         clock_t inicio = clock();

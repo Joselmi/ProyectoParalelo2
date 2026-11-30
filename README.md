@@ -4,41 +4,48 @@
 * Miguel Ángel Herrera, 206111
 
 ## Objetivo
-Tenemos k libros de Project Gutenberg y queremos saber cuántas veces aparece cada palabra en cada libro. El resultado es la matriz de Bolsa de Palabras: un renglón por libro y una columna por cada palabra que aparece en alguno de los libros, con 0 cuando la palabra no está en ese libro. Es la misma matriz que arma `CountVectorizer` en la libreta de la clase.
+Tenemos k libros de Project Gutenberg y queremos saber cuántas veces aparece cada palabra en cada libro. El resultado es una matriz de Bolsa de Palabras, como la que arma `CountVectorizer` en la libreta de la clase: un renglón por libro y una columna por cada palabra que aparece en alguno de los libros, con 0 cuando la palabra no está en ese libro. Los conteos pueden ser diferentes porque usamos otra regla para separar palabras y los archivos de la libreta ya venían procesados.
 
 Contar palabras de libros grandes toma tiempo, así que hicimos una versión serial y una versión paralela con MPI, y comparamos sus tiempos con el speedup.
 
 ## Programa
 ### Entrada y salida
-Los dos programas reciben un archivo de texto con una url de Project Gutenberg por renglón. La url puede ser la del texto del libro (termina en `.txt`) o la página del libro, como `https://www.gutenberg.org/ebooks/1513`, y en ese caso el programa arma la url del texto con el número del libro. El número de procesos se da al correr la versión paralela con `mpiexec -n q`.
+Los dos programas reciben un archivo de texto con un libro por renglón. Cada renglón puede ser una url de Project Gutenberg o la ruta de un archivo de texto que ya está en la computadora, como `textos/pg1513.txt`: si empieza con `http://` o `https://` es una url, y si no, es una ruta. Una misma lista puede mezclar las dos. La url puede ser la del texto del libro (termina en `.txt`) o la página del libro, como `https://www.gutenberg.org/ebooks/1513`, y en ese caso el programa arma la url del texto con el número del libro. El número de procesos se da al correr la versión paralela con `mpiexec -n q`.
 
-Los libros se descargan cada vez que se corre el programa y se guardan en la carpeta `libros`. La matriz se escribe en la carpeta `resultados`: `bolsa_serial.csv` para el serial y `bolsa_mpi.csv` para MPI. El primer renglón es `libro` seguido de todas las palabras en orden alfabético, y en cada renglón siguiente va el nombre del libro (por ejemplo `pg1513`) y sus conteos.
+Los libros con url se descargan cada vez que se corre el programa y los que tienen ruta se copian, y en los dos casos quedan en la carpeta `libros`. Así el resto del programa lee siempre del mismo lugar sin importar de dónde vino el libro. La matriz se escribe en la carpeta `resultados`: `bolsa_serial.csv` para el serial y `bolsa_mpi.csv` para MPI. El primer renglón es `libro` seguido de todas las palabras en orden alfabético, y en cada renglón siguiente va el nombre del libro (por ejemplo `pg1513`) y sus conteos.
 
-En la carpeta hay cuatro listas de urls:
+En la carpeta hay siete listas:
 * `urls.txt`: los seis libros del escenario del enunciado (El mercader de Venecia, Romeo y Julieta y Hamlet, dos veces cada uno), con las urls oficiales.
 * `urls_grande.txt`: las obras completas de Shakespeare y cinco obras más, para tener más texto.
 * `urls_espejo.txt` y `urls_espejo_grande.txt`: los mismos libros desde un espejo oficial de Project Gutenberg. Los agregamos porque el día que hicimos las pruebas gutenberg.org estaba en mantenimiento y respondía error 503.
+* `textos.txt` y `textos_grande.txt`: los mismos libros que `urls.txt` y `urls_grande.txt`, en el mismo orden, pero leídos de la carpeta `textos`.
+* `textos_colab.txt`: los seis libros de la libreta de Colab del profesor (Canción de Navidad, Historia de dos ciudades, Hamlet, Romeo y Julieta, Oliver Twist y El mercader de Venecia), también de la carpeta `textos`.
+
+La carpeta `textos` tiene nueve libros de Project Gutenberg en texto plano, guardados como `pg<número>.txt` (46, 98, 100, 730, 1513, 1515, 1522, 1524 y 1533). Los agregamos porque gutenberg.org estuvo fallando mucho y el profesor nos recomendó tener descargados los libros que íbamos a leer. Los bajamos del mismo espejo que usan las listas `urls_espejo`, sin modificarlos, así que con `textos.txt` y con `urls_espejo.txt` sale exactamente la misma matriz. La forma principal de correr el programa sigue siendo con las urls, como pide el enunciado; las listas de `textos` son la alternativa para cuando Project Gutenberg no responde o no hay internet.
 
 ### Regla para separar palabras
 El texto se pasa a minúsculas y una palabra es una secuencia de letras (de la a a la z) y dígitos que tenga 2 o más caracteres. Cualquier otro carácter separa palabras: espacios, puntuación, apóstrofos, guion bajo y caracteres que no son ASCII, como las letras con acento o las comillas curvas. Por ejemplo, en `Hamlet, HAMLET! hamlet.` la palabra `hamlet` aparece 3 veces, en `I am a man` solo cuentan `am` y `man`, y `don't` cuenta como `don`.
 
-Es la misma regla que `CountVectorizer` usa por omisión, con una diferencia: el patrón por omisión de sklearn también acepta guion bajo y letras con acento. Como los libros están en inglés casi no hay acentos, pero Project Gutenberg marca las cursivas con guiones bajos (`_Hamlet_`), y sklearn las contaría como otra palabra. Por eso la verificación usa `CountVectorizer(lowercase=True, token_pattern=r"[a-z0-9]{2,}")`, que es exactamente nuestra regla. Se cuenta el texto completo tal como se descarga, incluyendo el encabezado y la licencia de Project Gutenberg, igual que en la libreta de la clase.
+Nuestra regla se parece a la que `CountVectorizer` usa por omisión, pero ese patrón también acepta guion bajo y letras con acento. Por ejemplo, en `_Hamlet_` nuestro programa cuenta `hamlet`, mientras que `CountVectorizer` por omisión cuenta `_hamlet_`. El ejemplo de `serial.cpp` en la carpeta `clases` también acepta guion bajo y cuenta palabras de un solo carácter. Por eso, aunque las matrices tienen la misma estructura, sus palabras y conteos pueden ser distintos. Para verificar nuestro programa usamos `CountVectorizer(lowercase=True, token_pattern=r"[a-z0-9]{2,}")`, que sigue nuestra regla. Se cuenta el texto completo tal como viene de Project Gutenberg, incluyendo el encabezado y la licencia cuando el archivo los trae (los archivos del espejo empiezan directo en el libro).
 
 ## Códigos
 ### Funciones comunes
 Las funciones que usan los dos programas están en `bolsaComun.h`, para que el serial y el paralelo cuenten exactamente igual y la diferencia de tiempo venga solo del paralelismo:
 * `urlDelTexto` y `nombreDelLibro` convierten la url de la página en la url del texto y sacan el nombre del libro.
 * `contarUrls` y `leerUrls` leen el archivo de urls, igual que `contarPuntos` y `leerPuntos` en el primer proyecto.
-* `descargarLibro` llama a `curl` y revisa que el archivo no haya quedado vacío. Usa la opción `-f` para que un error del servidor cuente como descarga fallida, y si algún libro falla el programa avisa cuál fue y termina sin escribir la matriz.
+* `esUrl` decide si un renglón de la lista es una url (empieza con `http://` o `https://`) o la ruta de un archivo.
+* `descargarLibro` llama a `curl` y revisa que el archivo no haya quedado vacío. Usa la opción `-f` para que un error del servidor cuente como descarga fallida.
+* `copiarLibro` copia un archivo local a la carpeta `libros` con `filesystem::copy_file` y también revisa que no haya quedado vacío.
+* `obtenerLibros` recorre la lista y, según `esUrl`, descarga o copia cada libro. Si alguno falla, el programa avisa cuál fue y termina sin escribir la matriz.
 * `contarPalabras` recorre un pedazo del texto carácter por carácter. Mientras el carácter sea letra o dígito va armando la palabra en minúsculas, y cuando encuentra un separador suma la palabra al diccionario `map<string, int>` del libro, si tiene 2 o más caracteres.
 * `inicioDeRebanada` y `finDeRebanada` calculan qué pedazo de cada libro le toca a cada proceso en la versión MPI. El serial las usa con 1 proceso, así su pedazo es el libro completo.
 * `juntarVocabulario` junta las palabras de todos los libros en un solo diccionario. Como es un `map`, las palabras ya quedan en orden alfabético, que es el orden de las columnas.
 * `escribirCsv` escribe la matriz. Abre el archivo en modo binario para que en Windows y en Linux salga exactamente igual.
 
-Las pruebas de estas funciones están en `pruebas/pruebaComun.cpp`. Revisan las urls, los ejemplos de la regla de palabras, el csv y que repartir un texto en rebanadas con 1 a 16 procesos dé el mismo conteo que el texto completo.
+Las pruebas de estas funciones están en `pruebas/pruebaComun.cpp`. Revisan las urls, que `esUrl` distinga urls de rutas, la copia de archivos locales, los ejemplos de la regla de palabras, el csv y que repartir un texto en rebanadas con 1 a 16 procesos dé el mismo conteo que el texto completo.
 
 ### Serial
-`bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto; como el serial corre en un solo hilo, equivale al tiempo real.
+`bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto. Este reloj mide el tiempo de CPU del proceso, que puede ser distinto del tiempo transcurrido. Para calcular el speedup, la versión MPI mide tanto el serial como el paralelo con `MPI_Wtime()`.
 
 Para comprobar que el serial es correcto se comparó contra `CountVectorizer` con la regla de arriba en `analisis.ipynb`, que lee los mismos archivos de `libros`. El vocabulario, el orden de las columnas y todos los conteos coinciden.
 
@@ -139,7 +146,11 @@ mpic++ bolsaMPI.cpp -o bolsaMPI
 mpirun -n 4 ./bolsaMPI urls.txt M
 ```
 
-Si gutenberg.org no responde, se pueden usar las listas `urls_espejo.txt` y `urls_espejo_grande.txt` en lugar de `urls.txt` y `urls_grande.txt`.
+Si gutenberg.org no responde, se pueden usar las listas `urls_espejo.txt` y `urls_espejo_grande.txt` en lugar de `urls.txt` y `urls_grande.txt`. Y si tampoco responde el espejo o no hay internet, se usan las listas con los libros guardados en `textos`:
+```
+.\bolsaSerial.exe textos.txt J
+mpiexec -n 4 .\bolsaMPI.exe textos_grande.txt J
+```
 
 ### Experimento completo
 Para las gráficas corrimos 5 veces cada combinación de lista y número de procesos. Cada corrida agrega su renglón a `resultados/tiempos_<letra>.csv`, así que basta con repetir el mismo ciclo. En PowerShell, en la computadora de José Luis:
@@ -166,7 +177,7 @@ done
 Si `mpirun` dice que no hay suficientes lugares para 16 procesos, es porque OpenMPI cuenta núcleos físicos y no cores virtuales; se arregla agregando `--oversubscribe` después de `mpirun`.
 
 ### Libreta de análisis
-`analisis.ipynb` compara la matriz contra `CountVectorizer` y dibuja las gráficas de `graficas/` a partir de los archivos de tiempos. Antes de correrla hay que correr `bolsaSerial` y `bolsaMPI` con la misma lista, porque la verificación lee los libros de `libros/` y los dos csv. Necesita pandas, matplotlib y sklearn; en la computadora de José Luis están en Anaconda, y se corre desde el Anaconda Prompt en la carpeta del proyecto con:
+`analisis.ipynb` tiene tres partes. La primera repite paso a paso la libreta de Colab del profesor con sus mismos seis libros, leídos de `textos/` con `textos_colab.txt`: el corpus etiquetado `df_corpus`, la matriz dispersa y la densa, el vocabulario y el archivo `resultados/vocab.txt`. También explica por qué los conteos no son iguales a los de su ejemplo: sus archivos ya venían sin palabras vacías, y `CountVectorizer` por omisión acepta guion bajo y letras que no son ASCII. Con esos seis libros eso cambia 191 columnas de 17714, casi todas palabras en cursiva como `_exeunt`. La segunda parte compara la matriz del programa contra `CountVectorizer` con nuestra regla, y la tercera dibuja las gráficas de `graficas/` a partir de los archivos de tiempos. La primera parte solo necesita la carpeta `textos`; para las otras dos hay que correr antes `bolsaSerial` y `bolsaMPI` con la misma lista, porque la verificación lee los libros de `libros/` y los dos csv. Necesita pandas, matplotlib y sklearn; en la computadora de José Luis están en Anaconda, y se corre desde el Anaconda Prompt en la carpeta del proyecto con:
 ```
 jupyter nbconvert --to notebook --execute --inplace analisis.ipynb
 ```
