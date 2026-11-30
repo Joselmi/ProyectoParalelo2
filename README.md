@@ -4,7 +4,7 @@
 * Miguel Ángel Herrera, 206111
 
 ## Objetivo
-Tenemos k libros de Project Gutenberg y queremos saber cuántas veces aparece cada palabra en cada libro. El resultado es una matriz de Bolsa de Palabras, como la que arma `CountVectorizer` en la libreta de la clase: un renglón por libro y una columna por cada palabra que aparece en alguno de los libros, con 0 cuando la palabra no está en ese libro. Los conteos pueden ser diferentes porque usamos otra regla para separar palabras y los archivos de la libreta ya venían procesados.
+Tenemos k libros de Project Gutenberg y queremos saber cuántas veces aparece cada palabra en cada libro. El resultado es una matriz de Bolsa de Palabras, como la que arma `CountVectorizer` de sklearn: un renglón por libro y una columna por cada palabra que aparece en alguno de los libros, con 0 cuando la palabra no está en ese libro. Los conteos pueden ser diferentes porque usamos otra regla para separar palabras y los archivos del ejemplo del enunciado ya venían procesados.
 
 Contar palabras de libros grandes toma tiempo, así que hicimos una versión serial y una versión paralela con MPI, y comparamos sus tiempos con el speedup.
 
@@ -26,7 +26,7 @@ La carpeta `textos` tiene nueve libros de Project Gutenberg en texto plano, guar
 ### Regla para separar palabras
 El texto se pasa a minúsculas y una palabra es una secuencia de letras (de la a a la z) y dígitos que tenga 2 o más caracteres. Cualquier otro carácter separa palabras: espacios, puntuación, apóstrofos, guion bajo y caracteres que no son ASCII, como las letras con acento o las comillas curvas. Por ejemplo, en `Hamlet, HAMLET! hamlet.` la palabra `hamlet` aparece 3 veces, en `I am a man` solo cuentan `am` y `man`, y `don't` cuenta como `don`.
 
-Nuestra regla se parece a la que `CountVectorizer` usa por omisión, pero ese patrón también acepta guion bajo y letras con acento. Por ejemplo, en `_Hamlet_` nuestro programa cuenta `hamlet`, mientras que `CountVectorizer` por omisión cuenta `_hamlet_`. El ejemplo de `serial.cpp` en la carpeta `clases` también acepta guion bajo y cuenta palabras de un solo carácter. Por eso, aunque las matrices tienen la misma estructura, sus palabras y conteos pueden ser distintos. Para verificar nuestro programa usamos `CountVectorizer(lowercase=True, token_pattern=r"[a-z0-9]{2,}")`, que sigue nuestra regla. Se cuenta el texto completo tal como viene de Project Gutenberg, incluyendo el encabezado y la licencia cuando el archivo los trae (los archivos del espejo empiezan directo en el libro).
+Nuestra regla se parece a la que `CountVectorizer` usa por omisión, pero ese patrón también acepta guion bajo y letras con acento. Por ejemplo, en `_Hamlet_` nuestro programa cuenta `hamlet`, mientras que `CountVectorizer` por omisión cuenta `_hamlet_`. Por eso, aunque las matrices tienen la misma estructura, sus palabras y conteos pueden ser distintos. Para verificar nuestro programa usamos `CountVectorizer(lowercase=True, token_pattern=r"[a-z0-9]{2,}")`, que sigue nuestra regla. Se cuenta el texto completo tal como viene de Project Gutenberg, incluyendo el encabezado y la licencia cuando el archivo los trae (los archivos del espejo empiezan directo en el libro).
 
 ## Códigos
 ### Funciones comunes
@@ -45,12 +45,12 @@ Las funciones que usan los dos programas están en `bolsaComun.h`, para que el s
 Las pruebas de estas funciones están en `pruebas/pruebaComun.cpp`. Revisan las urls, que `esUrl` distinga urls de rutas, la copia de archivos locales, los ejemplos de la regla de palabras, el csv y que repartir un texto en rebanadas con 1 a 16 procesos dé el mismo conteo que el texto completo.
 
 ### Serial
-`bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto. Este reloj mide el tiempo de CPU del proceso, que puede ser distinto del tiempo transcurrido. Para calcular el speedup, la versión MPI mide tanto el serial como el paralelo con `MPI_Wtime()`.
+`bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto. En Linux `clock()` mide el tiempo de CPU del proceso y en Windows el tiempo transcurrido; como el serial corre en un solo hilo y no espera a nadie, los dos dan prácticamente lo mismo. Para calcular el speedup, la versión MPI mide tanto el serial como el paralelo con `MPI_Wtime()`.
 
 Para comprobar que el serial es correcto se comparó contra `CountVectorizer` con la regla de arriba en `analisis.ipynb`, que lee los mismos archivos de `libros`. El vocabulario, el orden de las columnas y todos los conteos coinciden.
 
 ### MPI: cada proceso cuenta una rebanada de cada libro
-En MPI cada proceso es un programa aparte con su propia memoria, y se identifica con su número, el rank, que va de 0 a q - 1. El proceso 0 es el maestro, igual que en `mpi_hello_world.cpp` de la clase. El programa arranca con `MPI_Init`, `MPI_Comm_size` y `MPI_Comm_rank`, y termina con `MPI_Finalize`.
+En MPI cada proceso es un programa aparte con su propia memoria, y se identifica con su número, el rank, que va de 0 a q - 1. El proceso 0 es el maestro. El programa arranca con `MPI_Init`, `MPI_Comm_size` y `MPI_Comm_rank`, y termina con `MPI_Finalize`.
 
 Solo el maestro descarga los libros. Después avisa a todos con `MPI_Bcast` si la descarga salió bien, y como los demás procesos se quedan esperando ese aviso, nadie lee un libro antes de que termine de bajarse. Si alguna descarga falló, todos terminan sin escribir nada. Luego cada proceso lee los libros del disco a su propia memoria, fuera del tiempo medido.
 
@@ -119,7 +119,7 @@ Medimos por separado cada parte de la versión paralela con la lista chica y 4 p
 | Recibir y sumar los conteos | solo el maestro | 0.035 |
 | Juntar el vocabulario | solo el maestro | 0.019 |
 
-Hay dos razones. La primera es que contar con 4 procesos no tarda la cuarta parte que en serial (0.143 s), sino un poco menos de la mitad, porque la computadora solo tiene 2 núcleos físicos y los 4 cores virtuales los comparten. Por eso con 8 procesos tampoco mejora mucho más. La segunda es que juntar los conteos lo hace solo el maestro, uno después de otro, y eso es casi la mitad del tiempo paralelo. Es la Ley de Amdahl de las diapositivas de introducción: la parte serial limita el speedup sin importar cuántos procesos haya. Con la lista grande la parte de contar pesa más que la de juntar (granularidad más gruesa), y por eso el speedup es más alto y más estable.
+Hay dos razones. La primera es que contar con 4 procesos no tarda la cuarta parte que en serial (0.143 s), sino un poco menos de la mitad, porque la computadora solo tiene 2 núcleos físicos y los 4 cores virtuales los comparten. Por eso con 8 procesos tampoco mejora mucho más. La segunda es que juntar los conteos lo hace solo el maestro, uno después de otro, y eso es casi la mitad del tiempo paralelo. Es la Ley de Amdahl: la parte serial limita el speedup sin importar cuántos procesos haya. Con la lista grande la parte de contar pesa más que la de juntar (granularidad más gruesa), y por eso el speedup es más alto y más estable.
 
 ### Tiempos en la computadora de Miguel
 Pendiente: se agregan cuando Miguel corra los programas con los comandos de abajo y suba `resultados/tiempos_M.csv`.

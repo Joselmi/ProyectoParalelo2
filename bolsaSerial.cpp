@@ -82,7 +82,10 @@ int main(int argc, char* argv[]) {
     juntarVocabulario(conteos, k, vocabulario);
 
     // Se mide solo contar las palabras y juntar el vocabulario, varias veces, y se promedia.
-    // clock() mide el tiempo de CPU del proceso, no el tiempo transcurrido.
+    // En Linux clock() mide el tiempo de CPU del proceso y en Windows el tiempo
+    // transcurrido. Como el serial corre en un solo hilo y no espera a nadie,
+    // los dos dan practicamente lo mismo. El speedup no sale de aqui: lo calcula
+    // bolsaMPI, que mide el serial y el paralelo con el mismo reloj, MPI_Wtime.
     double suma = 0;
     for (int r = 0; r < repeticiones; r++) {
         clock_t inicio = clock();
