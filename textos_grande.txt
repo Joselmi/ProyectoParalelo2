@@ -1,0 +1,6 @@
+textos/pg100.txt
+textos/pg1513.txt
+textos/pg1524.txt
+textos/pg1515.txt
+textos/pg1522.txt
+textos/pg1533.txt

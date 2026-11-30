@@ -133,8 +133,35 @@ void probarCsv() {
 }
 
 
+// Pruebas de los renglones que son rutas de archivos locales en lugar de urls
+void probarArchivosLocales() {
+    revisar("esUrl con http", esUrl("http://mirrors.xmission.com/gutenberg/1/5/1/1513/1513-0.txt"));
+    revisar("esUrl con https", esUrl("https://www.gutenberg.org/ebooks/1513"));
+    revisar("esUrl con ruta local es falso", !esUrl("textos/pg1513.txt"));
+    revisar("esUrl con ruta de Windows es falso", !esUrl("C:\\libros\\pg1513.txt"));
+    revisar("nombre desde ruta local", nombreDelLibro("textos/pg1513.txt") == "pg1513");
+
+    // Se copia un archivo pequeno y se revisa que la copia tenga lo mismo
+    ofstream archivo("pruebas/origen.txt", ios::binary);
+    archivo << "love love zounds";
+    archivo.close();
+    bool copiado = copiarLibro("pruebas/origen.txt", "pruebas/copia.txt");
+    revisar("copiar un archivo que existe", copiado && leerLibro("pruebas/copia.txt") == "love love zounds");
+
+    // Si el archivo no existe la copia falla y no queda un archivo viejo
+    bool copiadoFalso = copiarLibro("pruebas/no_existe.txt", "pruebas/copia.txt");
+    ifstream viejo("pruebas/copia.txt");
+    revisar("copiar un archivo que no existe falla", !copiadoFalso && !viejo.is_open());
+    viejo.close();
+
+    remove("pruebas/origen.txt");
+    remove("pruebas/copia.txt");
+}
+
+
 int main() {
     probarUrls();
+    probarArchivosLocales();
     probarConteo();
     probarRebanadas();
     probarCsv();
