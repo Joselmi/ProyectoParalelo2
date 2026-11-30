@@ -30,7 +30,7 @@ Nuestra regla se parece a la que `CountVectorizer` usa por omisión, pero ese pa
 
 ## Códigos
 ### Funciones comunes
-Las funciones que usan los dos programas están en `bolsaComun.h`, para que el serial y el paralelo cuenten exactamente igual y la diferencia de tiempo venga solo del paralelismo:
+`bolsaSerial.cpp` y `bolsaMPI.cpp` tienen copiadas exactamente las mismas funciones para traer los libros, contar y escribir el csv, para que el serial y el paralelo cuenten igual y la diferencia de tiempo venga solo del paralelismo:
 * `urlDelTexto` y `nombreDelLibro` convierten la url de la página en la url del texto y sacan el nombre del libro.
 * `contarUrls` y `leerUrls` leen el archivo de urls, igual que `contarPuntos` y `leerPuntos` en el primer proyecto.
 * `esUrl` decide si un renglón de la lista es una url (empieza con `http://` o `https://`) o la ruta de un archivo.
@@ -42,7 +42,7 @@ Las funciones que usan los dos programas están en `bolsaComun.h`, para que el s
 * `juntarVocabulario` junta las palabras de todos los libros en un solo diccionario. Como es un `map`, las palabras ya quedan en orden alfabético, que es el orden de las columnas.
 * `escribirCsv` escribe la matriz. Abre el archivo en modo binario para que en Windows y en Linux salga exactamente igual.
 
-Las pruebas de estas funciones están en `pruebas/pruebaComun.cpp`. Revisan las urls, que `esUrl` distinga urls de rutas, la copia de archivos locales, los ejemplos de la regla de palabras, el csv y que repartir un texto en rebanadas con 1 a 16 procesos dé el mismo conteo que el texto completo.
+Las pruebas de estas funciones están en `pruebas/pruebaComun.cpp`, que tiene su propia copia de ellas. Revisan las urls, que `esUrl` distinga urls de rutas, la copia de archivos locales, los ejemplos de la regla de palabras, el csv y que repartir un texto en rebanadas con 1 a 16 procesos dé el mismo conteo que el texto completo.
 
 ### Serial
 `bolsaSerial.cpp` lee las urls, descarga los libros, los lee a memoria y luego hace el conteo. Hace una corrida de calentamiento que no se mide y después repite 10 veces contar las palabras de todos los libros y juntar el vocabulario, y saca el promedio. Solo eso se mide: la descarga, la lectura de los archivos y la escritura del csv quedan fuera, en el serial y en el paralelo. El tiempo se mide con `clock()` como en el primer proyecto. En Linux `clock()` mide el tiempo de CPU del proceso y en Windows el tiempo transcurrido; como el serial corre en un solo hilo y no espera a nadie, los dos dan prácticamente lo mismo. Para calcular el speedup, la versión MPI mide tanto el serial como el paralelo con `MPI_Wtime()`.
