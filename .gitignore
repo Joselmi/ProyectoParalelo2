@@ -6,3 +6,4 @@ libros/
 bolsaSerial
 bolsaMPI
 pruebas/pruebaComun
+.venv/
