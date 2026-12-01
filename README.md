@@ -73,7 +73,7 @@ Para calcular el speedup en la misma corrida, el maestro también corre la versi
 ### Equipos
 Igual que en el primer proyecto, los archivos de tiempos terminan con una letra para distinguir la computadora: J para la de José Luis y M para la de Miguel.
 * José Luis: Intel Core i3 1115G4, con 2 núcleos físicos y 4 cores virtuales, Windows 10, g++ 16.1.0 de MSYS2 y MS-MPI. Se probaron 1, 2, 4 y 8 procesos.
-* Miguel: AMD Ryzen AI 7 350, con 8 núcleos físicos y 16 cores virtuales, Ubuntu en WSL2 con g++ 15.2.0 y OpenMPI. Se prueban 1, 4, 8 y 16 procesos.
+* Miguel: AMD Ryzen AI 7 350, con 8 núcleos físicos y 16 cores virtuales, Ubuntu en WSL2 con g++ 15.2.0 y OpenMPI. Se probaron 1, 4, 8 y 16 procesos.
 
 Los programas se compilaron sin opciones de optimización, igual que en el primer proyecto, y con los mismos comandos en las dos computadoras.
 
@@ -122,7 +122,27 @@ Medimos por separado cada parte de la versión paralela con la lista chica y 4 p
 Hay dos razones. La primera es que contar con 4 procesos no tarda la cuarta parte que en serial (0.143 s), sino un poco menos de la mitad, porque la computadora solo tiene 2 núcleos físicos y los 4 cores virtuales los comparten. Por eso con 8 procesos tampoco mejora mucho más. La segunda es que juntar los conteos lo hace solo el maestro, uno después de otro, y eso es casi la mitad del tiempo paralelo. Es la Ley de Amdahl: la parte serial limita el speedup sin importar cuántos procesos haya. Con la lista grande la parte de contar pesa más que la de juntar (granularidad más gruesa), y por eso el speedup es más alto y más estable.
 
 ### Tiempos en la computadora de Miguel
-Pendiente: se agregan cuando Miguel corra los programas con los comandos de abajo y suba `resultados/tiempos_M.csv`.
+Corrimos 5 veces cada combinación de lista y número de procesos, con 10 repeticiones por corrida. Usamos `textos.txt` y `textos_grande.txt` para leer los libros guardados en la computadora. Las tablas muestran el promedio de las 5 corridas y el rango de los speedups.
+
+Lista chica, los seis libros del enunciado (154,650 palabras y 7,358 columnas):
+
+| Procesos | Serial (s) | Paralelo (s) | Speedup | Rango del speedup |
+|---|---|---|---|---|
+| 1 | 0.208 | 0.207 | 1.01 | 0.90 a 1.13 |
+| 4 | 0.214 | 0.104 | 2.06 | 1.97 a 2.19 |
+| 8 | 0.236 | 0.099 | 2.38 | 2.27 a 2.49 |
+| 16 | 0.286 | 0.139 | 2.12 | 1.77 a 2.45 |
+
+Lista grande, las obras completas de Shakespeare y cinco obras más (1,044,835 palabras y 24,851 columnas):
+
+| Procesos | Serial (s) | Paralelo (s) | Speedup | Rango del speedup |
+|---|---|---|---|---|
+| 1 | 1.400 | 1.380 | 1.02 | 0.97 a 1.08 |
+| 4 | 1.498 | 0.496 | 3.02 | 2.81 a 3.15 |
+| 8 | 1.619 | 0.378 | 4.29 | 4.18 a 4.48 |
+| 16 | 1.913 | 0.449 | 4.29 | 3.75 a 4.71 |
+
+En las 40 corridas la matriz paralela fue idéntica a la serial. Con 4, 8 y 16 procesos todos los speedups superaron 1.2. En estas pruebas el mejor promedio con la lista chica fue con 8 procesos; con la lista grande los promedios de 8 y 16 procesos fueron parecidos. Los tiempos y speedups de cada corrida están en `resultados/tiempos_M.csv`.
 
 ## Cómo compilar y correr
 Desde la carpeta del proyecto, en la computadora de José Luis (Windows con g++ de MSYS2):
