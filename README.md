@@ -70,17 +70,15 @@ El tiempo de una repetición empieza después de un `MPI_Barrier`, para que todo
 Para calcular el speedup en la misma corrida, el maestro también corre la versión serial (las mismas funciones sobre los libros completos, igual que `bolsaSerial.cpp`) mientras los demás esperan en una barrera. Así el tiempo serial y el paralelo salen del mismo reloj, de los mismos datos y de la misma corrida. El speedup es el tiempo serial entre el tiempo paralelo. Al final el maestro compara su matriz contra la serial celda por celda, imprime si son idénticas y agrega un renglón a `resultados/tiempos_<letra>.csv` con el archivo de urls, los procesos, los libros, los dos tiempos y el speedup.
 
 ## Resultados
-### Equipos
-Igual que en el primer proyecto, los archivos de tiempos terminan con una letra para distinguir la computadora: J para la de José Luis y M para la de Miguel.
-* José Luis: Intel Core i3 1115G4, con 2 núcleos físicos y 4 cores virtuales, Windows 10, g++ 16.1.0 de MSYS2 y MS-MPI. Se probaron 1, 2, 4 y 8 procesos.
-* Miguel: AMD Ryzen AI 7 350, con 8 núcleos físicos y 16 cores virtuales, Ubuntu en WSL2 con g++ 15.2.0 y OpenMPI. Se prueban 1, 4, 8 y 16 procesos.
+### Equipo
+Todas las pruebas se hicieron en la computadora de José Luis: Intel Core i3 1115G4, con 2 núcleos físicos y 4 cores virtuales, Windows 10, g++ 16.1.0 de MSYS2 y MS-MPI. Se probaron 1, 2, 4 y 8 procesos. Igual que en el primer proyecto, el archivo de tiempos termina con la letra de la computadora, así que los resultados están en `resultados/tiempos_J.csv`.
 
-Los programas se compilaron sin opciones de optimización, igual que en el primer proyecto, y con los mismos comandos en las dos computadoras.
+Los programas se compilaron sin opciones de optimización, igual que en el primer proyecto.
 
 ### Verificación
 En todas las corridas el programa imprimió que la matriz paralela es idéntica a la serial, y `bolsa_mpi.csv` es igual byte por byte a `bolsa_serial.csv`. También se probaron los casos difíciles: 2 libros con 8 procesos (más procesos que libros), 1 solo proceso y 16 procesos sobre un texto de 10 caracteres en las pruebas, donde varios procesos se quedan con rebanadas vacías. La comparación contra `CountVectorizer` está en `analisis.ipynb`.
 
-### Tiempos en la computadora de José Luis
+### Tiempos
 Corrimos 5 veces cada combinación de lista y número de procesos con el ciclo de la sección de abajo. Las tablas tienen el promedio de las 5 corridas, y la última columna el speedup más bajo y el más alto que salieron.
 
 Lista chica, los seis libros del enunciado (154,650 palabras y 7,358 columnas):
@@ -121,11 +119,8 @@ Medimos por separado cada parte de la versión paralela con la lista chica y 4 p
 
 Hay dos razones. La primera es que contar con 4 procesos no tarda la cuarta parte que en serial (0.143 s), sino un poco menos de la mitad, porque la computadora solo tiene 2 núcleos físicos y los 4 cores virtuales los comparten. Por eso con 8 procesos tampoco mejora mucho más. La segunda es que juntar los conteos lo hace solo el maestro, uno después de otro, y eso es casi la mitad del tiempo paralelo. Es la Ley de Amdahl: la parte serial limita el speedup sin importar cuántos procesos haya. Con la lista grande la parte de contar pesa más que la de juntar (granularidad más gruesa), y por eso el speedup es más alto y más estable.
 
-### Tiempos en la computadora de Miguel
-Pendiente: se agregan cuando Miguel corra los programas con los comandos de abajo y suba `resultados/tiempos_M.csv`.
-
 ## Cómo compilar y correr
-Desde la carpeta del proyecto, en la computadora de José Luis (Windows con g++ de MSYS2):
+Desde la carpeta del proyecto, en Windows con g++ de MSYS2:
 ```
 g++ bolsaSerial.cpp -o bolsaSerial
 .\bolsaSerial.exe urls.txt J
@@ -138,14 +133,6 @@ g++ bolsaMPI.cpp -o bolsaMPI -I "C:\msmpi\Sdk\Include" -L "C:\msmpi\Sdk\Lib\x64"
 mpiexec -n 4 .\bolsaMPI.exe urls.txt J
 ```
 
-En la computadora de Miguel (Ubuntu en WSL2 con OpenMPI):
-```
-g++ bolsaSerial.cpp -o bolsaSerial
-mpic++ bolsaMPI.cpp -o bolsaMPI
-./bolsaSerial urls.txt M
-mpirun -n 4 ./bolsaMPI urls.txt M
-```
-
 Si gutenberg.org no responde, se pueden usar las listas `urls_espejo.txt` y `urls_espejo_grande.txt` en lugar de `urls.txt` y `urls_grande.txt`. Y si tampoco responde el espejo o no hay internet, se usan las listas con los libros guardados en `textos`:
 ```
 .\bolsaSerial.exe textos.txt J
@@ -153,7 +140,7 @@ mpiexec -n 4 .\bolsaMPI.exe textos_grande.txt J
 ```
 
 ### Experimento completo
-Para las gráficas corrimos 5 veces cada combinación de lista y número de procesos. Cada corrida agrega su renglón a `resultados/tiempos_<letra>.csv`, así que basta con repetir el mismo ciclo. En PowerShell, en la computadora de José Luis:
+Para las gráficas corrimos 5 veces cada combinación de lista y número de procesos. Cada corrida agrega su renglón a `resultados/tiempos_<letra>.csv`, así que basta con repetir el mismo ciclo. En PowerShell:
 ```
 foreach ($ronda in 1..5) {
     foreach ($lista in "urls.txt", "urls_grande.txt") {
@@ -164,24 +151,19 @@ foreach ($ronda in 1..5) {
 }
 ```
 
-En bash, en la computadora de Miguel:
-```
-for ronda in 1 2 3 4 5; do
-    for lista in urls.txt urls_grande.txt; do
-        for q in 1 4 8 16; do
-            mpirun -n $q ./bolsaMPI $lista M
-        done
-    done
-done
-```
-Si `mpirun` dice que no hay suficientes lugares para 16 procesos, es porque OpenMPI cuenta núcleos físicos y no cores virtuales; se arregla agregando `--oversubscribe` después de `mpirun`.
-
 ### Libreta de análisis
-`analisis.ipynb` tiene tres partes. La primera repite paso a paso la libreta de Colab de que vimos en clase con sus mismos seis libros, leídos de `textos/` con `textos_colab.txt`: el corpus etiquetado `df_corpus`, la matriz dispersa y la densa, el vocabulario y el archivo `resultados/vocab.txt`. También explica por qué los conteos no son iguales a los de su ejemplo: sus archivos ya venían sin palabras vacías, y `CountVectorizer` por omisión acepta guion bajo y letras que no son ASCII. Con esos seis libros eso cambia 191 columnas de 17714, casi todas palabras en cursiva como `_exeunt`. La segunda parte compara la matriz del programa contra `CountVectorizer` con nuestra regla, y la tercera dibuja las gráficas de `graficas/` a partir de los archivos de tiempos. La primera parte solo necesita la carpeta `textos`; para las otras dos hay que correr antes `bolsaSerial` y `bolsaMPI` con la misma lista, porque la verificación lee los libros de `libros/` y los dos csv. Necesita numpy, pandas, matplotlib y sklearn, que se instalan con `pip install numpy pandas matplotlib scikit-learn`. Desde VS Code se abre la libreta y se elige como kernel el Python donde se instalaron; desde la terminal, en la carpeta del proyecto, se corre completa con:
+`analisis.ipynb` tiene tres partes. La primera repite paso a paso la libreta de Colab de que vimos en clase con sus mismos seis libros, leídos de `textos/` con `textos_colab.txt`: el corpus etiquetado `df_corpus`, la matriz dispersa y la densa, el vocabulario y el archivo `resultados/vocab.txt`. También explica por qué los conteos no son iguales a los de su ejemplo: sus archivos ya venían sin palabras vacías, y `CountVectorizer` por omisión acepta guion bajo y letras que no son ASCII. Con esos seis libros eso cambia 191 columnas de 17714, casi todas palabras en cursiva como `_exeunt`. La segunda parte compara la matriz del programa contra `CountVectorizer` con nuestra regla, y la tercera dibuja las gráficas de `graficas/` a partir de `resultados/tiempos_J.csv`. La primera parte solo necesita la carpeta `textos`; para las otras dos hay que correr antes `bolsaSerial` y `bolsaMPI` con la misma lista, porque la verificación lee los libros de `libros/` y los dos csv. Necesita numpy, pandas, matplotlib y sklearn, que se instalan con `pip install numpy pandas matplotlib scikit-learn`. Desde VS Code se abre la libreta y se elige como kernel el Python donde se instalaron; desde la terminal, en la carpeta del proyecto, se corre completa con:
 ```
 jupyter nbconvert --to notebook --execute --inplace analisis.ipynb
 ```
 También se puede abrir con `jupyter notebook` o subirla a Colab junto con las carpetas `libros` y `resultados`.
+
+### Libreta para revisar un texto nuevo
+`revisar_texto.ipynb` es una libreta más chica para cuando se quiere probar el programa con un libro nuevo. Primero se arma una lista con el libro, por ejemplo `nuevo.txt` con el renglón `textos/nuevo.txt` o una url de Project Gutenberg, y se corre `bolsaMPI` con esa lista y una letra distinta de J, para no mezclar la prueba con los tiempos del experimento:
+```
+foreach ($q in 1, 2, 4) { mpiexec -n $q .olsaMPI.exe nuevo.txt P }
+```
+Luego, en la primera celda de código de la libreta se ponen el nombre de la lista y la letra, y se corre completa. La libreta muestra cuántas palabras y columnas tiene cada libro y sus palabras más comunes, compara `resultados/bolsa_mpi.csv` contra `CountVectorizer` con nuestra regla y dibuja el speedup de esa lista con cada número de procesos que se probó.
 
 Para correr las pruebas de las funciones comunes:
 ```
